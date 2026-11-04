@@ -1,5 +1,6 @@
+
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "./Register.css";
 
 import {
@@ -21,10 +22,98 @@ import {
 } from "lucide-react";
 
 function Register() {
+  const navigate = useNavigate();
+
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [accepted, setAccepted] = useState(false);
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // Registration Handler
+  const handleRegister = async (e) => {
+    e.preventDefault();
+
+    setError("");
+
+    // Validate name
+    if (!name.trim()) {
+      setError("Please enter your full name.");
+      return;
+    }
+
+    // Validate password length
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters long.");
+      return;
+    }
+
+    // Validate password match
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    // Validate terms
+    if (!accepted) {
+      setError("Please accept Terms & Conditions.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/auth/register",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            password,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Registration failed.");
+      }
+
+      if (!data.token || !data.user) {
+        throw new Error("Invalid server response.");
+      }
+
+      // Save authentication details
+      localStorage.setItem("smartpark_token", data.token);
+
+      localStorage.setItem(
+        "smartpark_user",
+        JSON.stringify(data.user)
+      );
+
+      // Redirect after successful registration
+      navigate("/dashboard", { replace: true });
+
+    } catch (err) {
+      setError(
+        err.message || "Unable to register. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className={`register-page ${darkMode ? "dark-mode" : ""}`}>
@@ -114,15 +203,9 @@ function Register() {
             </div>
 
           </div>
-
         </div>
 
-       
-
-       
-
       </section>
-
 
       {/* ================= RIGHT SECTION ================= */}
       <section className="register-right">
@@ -131,14 +214,15 @@ function Register() {
         <div className="top-bar">
 
           <Link to="/" className="back-home">
-  <ArrowLeft size={19} />
-  <span>Back to Home</span>
-</Link>
+            <ArrowLeft size={19} />
+            <span>Back to Home</span>
+          </Link>
 
           {/* Theme Switch */}
           <div className="theme-switch">
 
             <button
+              type="button"
               className={!darkMode ? "active" : ""}
               onClick={() => setDarkMode(false)}
             >
@@ -147,6 +231,7 @@ function Register() {
             </button>
 
             <button
+              type="button"
               className={darkMode ? "active" : ""}
               onClick={() => setDarkMode(true)}
             >
@@ -157,7 +242,6 @@ function Register() {
           </div>
 
         </div>
-
 
         {/* Register Card */}
         <div className="register-card">
@@ -175,41 +259,53 @@ function Register() {
 
           </div>
 
-
-          <form>
+          <form onSubmit={handleRegister}>
 
             {/* Name + Email */}
             <div className="form-row">
 
               <div className="form-group">
 
-                <label>Full Name</label>
+                <label htmlFor="register-name">
+                  Full Name
+                </label>
 
                 <div className="input-wrapper">
 
                   <User size={20} />
 
                   <input
+                    id="register-name"
                     type="text"
                     placeholder="Enter your full name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    autoComplete="name"
+                    required
                   />
 
                 </div>
 
               </div>
 
-
               <div className="form-group">
 
-                <label>Email Address</label>
+                <label htmlFor="register-email">
+                  Email Address
+                </label>
 
                 <div className="input-wrapper">
 
                   <Mail size={20} />
 
                   <input
+                    id="register-email"
                     type="email"
                     placeholder="Enter your email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                    required
                   />
 
                 </div>
@@ -218,19 +314,26 @@ function Register() {
 
             </div>
 
-
             {/* Password */}
             <div className="form-group">
 
-              <label>Password</label>
+              <label htmlFor="register-password">
+                Password
+              </label>
 
               <div className="input-wrapper">
 
                 <Lock size={20} />
 
                 <input
+                  id="register-password"
                   type={showPassword ? "text" : "password"}
                   placeholder="Create a strong password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
                 />
 
                 <button
@@ -238,6 +341,9 @@ function Register() {
                   className="password-toggle"
                   onClick={() =>
                     setShowPassword(!showPassword)
+                  }
+                  aria-label={
+                    showPassword ? "Hide password" : "Show password"
                   }
                 >
                   {showPassword ? (
@@ -256,28 +362,41 @@ function Register() {
 
             </div>
 
-
             {/* Confirm Password */}
             <div className="form-group">
 
-              <label>Confirm Password</label>
+              <label htmlFor="confirm-password">
+                Confirm Password
+              </label>
 
               <div className="input-wrapper">
 
                 <Lock size={20} />
 
                 <input
-                  type={showConfirmPassword ? "text" : "password"}
+                  id="confirm-password"
+                  type={
+                    showConfirmPassword ? "text" : "password"
+                  }
                   placeholder="Confirm your password"
+                  value={confirmPassword}
+                  onChange={(e) =>
+                    setConfirmPassword(e.target.value)
+                  }
+                  autoComplete="new-password"
+                  required
                 />
 
                 <button
                   type="button"
                   className="password-toggle"
                   onClick={() =>
-                    setShowConfirmPassword(
-                      !showConfirmPassword
-                    )
+                    setShowConfirmPassword(!showConfirmPassword)
+                  }
+                  aria-label={
+                    showConfirmPassword
+                      ? "Hide password"
+                      : "Show password"
                   }
                 >
                   {showConfirmPassword ? (
@@ -290,7 +409,6 @@ function Register() {
               </div>
 
             </div>
-
 
             {/* Terms */}
             <label className="terms">
@@ -316,17 +434,25 @@ function Register() {
 
             </label>
 
+            {/* Error Message */}
+            {error && (
+              <p className="register-error" role="alert">
+                {error}
+              </p>
+            )}
 
             {/* Create Account */}
             <button
               type="submit"
               className="create-account-btn"
-              disabled={!accepted}
+              disabled={!accepted || loading}
             >
-              <span>Create Account</span>
+              <span>
+                {loading ? "Creating Account..." : "Create Account"}
+              </span>
+
               <ArrowRight size={21} />
             </button>
-
 
             {/* Divider */}
             <div className="divider">
@@ -335,42 +461,42 @@ function Register() {
               <span></span>
             </div>
 
-
             {/* Social Login */}
             <div className="social-buttons">
 
-              <button type="button" className="social-btn">
-
+              <button
+                type="button"
+                className="social-btn"
+                disabled
+              >
                 <span className="google-icon">
                   G
                 </span>
 
                 <span>Continue with Google</span>
-
               </button>
 
-
-              <button type="button" className="social-btn">
-
+              <button
+                type="button"
+                className="social-btn"
+                disabled
+              >
                 <span className="apple-icon">
                   
                 </span>
 
                 <span>Continue with Apple</span>
-
               </button>
 
             </div>
-
 
             {/* Login */}
             <p className="login-text">
               Already have an account?{" "}
               <Link to="/login">
-  Login Now
-</Link>
+                Login Now
+              </Link>
             </p>
-
 
             {/* Security */}
             <div className="security-box">

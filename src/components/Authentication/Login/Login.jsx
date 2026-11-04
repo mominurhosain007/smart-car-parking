@@ -1,5 +1,6 @@
+
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,9 +19,76 @@ import {
 import "./Login.css";
 
 function Login() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [showPassword, setShowPassword] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // Login Handler
+  const handleLogin = async (e) => {
+    e.preventDefault();
+
+    setError("");
+    setLoading(true);
+
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/auth/login",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: email.trim(),
+            password,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Login failed.");
+      }
+
+      if (!data.token || !data.user) {
+        throw new Error("Invalid server response.");
+      }
+
+      // Save token and user details
+      localStorage.setItem("smartpark_token", data.token);
+
+      localStorage.setItem(
+        "smartpark_user",
+        JSON.stringify(data.user)
+      );
+
+      // Redirect according to role
+      if (data.user.role === "admin") {
+        navigate("/admin", { replace: true });
+      } else {
+        const redirectPath = location.state?.from;
+
+        navigate(redirectPath || "/dashboard", {
+          replace: true,
+        });
+      }
+    } catch (err) {
+      setError(
+        err.message || "Unable to login. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className={`login-page ${darkMode ? "dark-mode" : ""}`}>
@@ -41,7 +109,6 @@ function Login() {
             <p>Search. Park. Drive.</p>
           </div>
         </Link>
-
 
         {/* Main Content */}
         <div className="login-left-content">
@@ -64,7 +131,6 @@ function Login() {
             from one simple place.
           </p>
 
-
           {/* Features */}
           <div className="login-features">
 
@@ -79,7 +145,6 @@ function Login() {
               </div>
             </div>
 
-
             <div className="login-feature">
               <div className="login-feature-icon blue">
                 <ShieldCheck size={22} />
@@ -90,7 +155,6 @@ function Login() {
                 <p>Your information stays protected</p>
               </div>
             </div>
-
 
             <div className="login-feature">
               <div className="login-feature-icon purple">
@@ -104,9 +168,7 @@ function Login() {
             </div>
 
           </div>
-
         </div>
-
 
         {/* Bottom Stats */}
         <div className="login-stats">
@@ -130,7 +192,6 @@ function Login() {
 
       </section>
 
-
       {/* ================= RIGHT SECTION ================= */}
       <section className="login-right">
 
@@ -142,11 +203,11 @@ function Login() {
             <span>Back to Home</span>
           </Link>
 
-
           {/* Theme */}
           <div className="login-theme-switch">
 
             <button
+              type="button"
               className={!darkMode ? "active" : ""}
               onClick={() => setDarkMode(false)}
             >
@@ -155,6 +216,7 @@ function Login() {
             </button>
 
             <button
+              type="button"
               className={darkMode ? "active" : ""}
               onClick={() => setDarkMode(true)}
             >
@@ -165,7 +227,6 @@ function Login() {
           </div>
 
         </div>
-
 
         {/* Login Card */}
         <div className="login-card">
@@ -183,47 +244,60 @@ function Login() {
 
           </div>
 
-
-          <form>
+          <form onSubmit={handleLogin}>
 
             {/* Email */}
             <div className="login-form-group">
 
-              <label>Email Address</label>
+              <label htmlFor="login-email">
+                Email Address
+              </label>
 
               <div className="login-input-wrapper">
 
                 <Mail size={20} />
 
                 <input
+                  id="login-email"
                   type="email"
                   placeholder="Enter your email address"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
+                  required
                 />
 
               </div>
 
             </div>
 
-
             {/* Password */}
             <div className="login-form-group">
 
-              <label>Password</label>
+              <label htmlFor="login-password">
+                Password
+              </label>
 
               <div className="login-input-wrapper">
 
                 <Lock size={20} />
 
                 <input
+                  id="login-password"
                   type={showPassword ? "text" : "password"}
                   placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  required
                 />
 
                 <button
                   type="button"
                   className="login-password-toggle"
-                  onClick={() =>
-                    setShowPassword(!showPassword)
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={
+                    showPassword ? "Hide password" : "Show password"
                   }
                 >
                   {showPassword ? (
@@ -236,7 +310,6 @@ function Login() {
               </div>
 
             </div>
-
 
             {/* Remember + Forgot */}
             <div className="login-options">
@@ -259,23 +332,31 @@ function Login() {
 
               </label>
 
-
               <Link to="/forgot-password">
                 Forgot Password?
               </Link>
 
             </div>
 
+            {/* Error Message */}
+            {error && (
+              <p className="login-error" role="alert">
+                {error}
+              </p>
+            )}
 
             {/* Login Button */}
             <button
               type="submit"
               className="login-submit-btn"
+              disabled={loading}
             >
-              <span>Login to Account</span>
+              <span>
+                {loading ? "Logging in..." : "Login to Account"}
+              </span>
+
               <ArrowRight size={21} />
             </button>
-
 
             {/* Divider */}
             <div className="login-divider">
@@ -288,13 +369,13 @@ function Login() {
 
             </div>
 
-
             {/* Social Login */}
             <div className="login-social-buttons">
 
               <button
                 type="button"
                 className="login-social-btn"
+                disabled
               >
                 <span className="login-google-icon">
                   G
@@ -303,10 +384,10 @@ function Login() {
                 <span>Continue with Google</span>
               </button>
 
-
               <button
                 type="button"
                 className="login-social-btn"
+                disabled
               >
                 <span className="login-apple-icon">
                   
@@ -317,18 +398,14 @@ function Login() {
 
             </div>
 
-
             {/* Register */}
             <p className="login-register-text">
-
               Don't have an account?{" "}
 
               <Link to="/register">
                 Create Account
               </Link>
-
             </p>
-
 
             {/* Security */}
             <div className="login-security-box">

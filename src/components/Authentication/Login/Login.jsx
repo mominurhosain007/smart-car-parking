@@ -18,6 +18,10 @@ import {
 
 import "./Login.css";
 
+// Backend API URL
+const API_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 function Login() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -40,7 +44,7 @@ function Login() {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/auth/login",
+        `${API_URL}/api/auth/login`,
         {
           method: "POST",
           headers: {
